@@ -24,15 +24,15 @@ The assembly carries no managed API and nothing to `using` - everything a consum
 
 ## CodeBrix.Platform.Fonts.Merriweather supports:
 
-* The Merriweather variable font (`Merriweather.ttf`) covering the full weight axis (300-900), width axis and optical-size axis, used directly on every platform.
-* 24 static `.ttf` font files covering the Light/Regular/Medium/SemiBold/Bold/ExtraBold weights in Normal and Italic styles across the Normal and SemiCondensed stretches — for platforms that resolve fonts through the static-instance manifest.
+* The Merriweather variable font (`Merriweather.ttf`) covering the full weight axis (300-900), width axis and optical-size axis, always shipped and never pruned.
+* 24 static `.ttf` font files covering the Light/Regular/Medium/SemiBold/Bold/ExtraBold weights in Normal and Italic styles across the Normal and SemiCondensed stretches — which every CodeBrix.Platform head resolves through the static-instance manifest.
 * Three companion font families that extend script coverage beyond what Merriweather itself carries:
   * **Noto Serif** (`NotoSerif.ttf` plus 12 static instances) — the Greek script, upright and italic.
   * **Noto Serif Armenian** (`NotoSerifArmenian.ttf` plus 6 static instances) — the Armenian script.
   * **Noto Serif Georgian** (`NotoSerifGeorgian.ttf` plus 6 static instances) — the Georgian script.
 * A `.ttf.manifest` JSON file per family that maps `font_style` / `font_weight` / `font_stretch` triples to the matching static font file.
 * A `CODEBRIX-DEVELOP.json` descriptor that tells CodeBrix.Develop how to wire this font into a generated application and which software-keyboard layouts the package's glyph coverage supports.
-* A `buildTransitive` MSBuild `.targets` file (hooking into the CodeBrix.Platform `_CodeBrixAddLibraryAssets` target) that prunes the redundant static font files at build time on platforms that don't need them, while always keeping the four variable fonts available.
+* A `buildTransitive` MSBuild `.targets` file (hooking into the CodeBrix.Platform `_CodeBrixAddLibraryAssets` target) that prunes the static font files at build time where `SupportsFontManifest` is not `true` (every CodeBrix.Platform head sets it, so heads keep them), while always keeping the four variable fonts available.
 * The CodeBrix `.uprimarker` file so CodeBrix.Platform build pipelines discover the package as a UPRI-bearing font asset library.
 
 ## Sample Code
@@ -58,7 +58,7 @@ global::CodeBrix.Platform.UI.FeatureConfiguration.Font.DefaultTextFontFamily =
     "ms-appx:///CodeBrix.Platform.Fonts.Merriweather/Fonts/Merriweather.ttf";
 ```
 
-Note that the font URI carries no `#FamilyName` fragment. CodeBrix.Platform strips such a fragment before resolving the font, and leaving it on the value assigned to `DefaultTextFontFamily` prevents the startup font-manifest preload from finding the manifest.
+Note that the font URI carries no `#FamilyName` fragment. CodeBrix.Platform strips such a fragment before resolving the font, so it buys nothing.
 
 ## Optical sizes
 

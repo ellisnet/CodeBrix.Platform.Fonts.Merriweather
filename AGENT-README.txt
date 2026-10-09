@@ -114,11 +114,7 @@ Every font in this package is addressed by one of those URIs. Examples:
   ms-appx:///CodeBrix.Platform.Fonts.Merriweather/Fonts/NotoSerif.ttf
 
 Do NOT append a `#FamilyName` fragment to these URIs. CodeBrix.Platform
-strips the fragment before resolving the font, so it buys nothing — and
-on the value assigned to `FeatureConfiguration.Font.DefaultTextFontFamily`
-it actively breaks the startup font-manifest preload, because the
-".manifest" suffix the preload appends lands inside the URI fragment and
-is then dropped.
+strips the fragment before resolving the font, so it buys nothing.
 
 The only managed identifier that appears in consumer code is
 CodeBrix.Platform's own configuration entry point, which belongs to the
@@ -144,8 +140,12 @@ Variable font (always present on every platform):
                       `Merriweather-VariableFont_opsz,wdth,wght.ttf`.
 
                       Note the DEFAULT instance is weight 300 (Light),
-                      not Regular — set `FontWeight` explicitly when you
-                      want Regular (400).
+                      not Regular. On the CodeBrix.Platform heads an
+                      unset weight is Normal and resolves through the
+                      manifest to `Merriweather-Regular.ttf`; the Light
+                      default matters only where the variable font is
+                      rendered directly. Set `FontWeight` explicitly
+                      whenever the weight matters.
 
 Static instances (used where fonts are resolved via the manifest):
 six weights — Light (300), Regular (400), Medium (500), SemiBold (600),
@@ -284,11 +284,19 @@ NotoSerifArmenian.ttf — 430 codepoints, including Armenian 91.
 NotoSerifGeorgian.ttf — 509 codepoints, including Georgian 88,
   Georgian Supplement 40 and Georgian Extended (Mtavruli) 46.
 
-Nothing here covers Hebrew, Arabic, Indic scripts, CJK, emoji or
-musical notation. The CodeBrix family never falls back to a system font,
-so a codepoint outside the coverage above renders as `.notdef` — and all
-four bundled families draw a `.notdef` BOX, so missing text shows as
-tofu boxes rather than disappearing.
+Nothing here covers Hebrew, Arabic, Indic scripts, CJK, emoji or musical
+notation. By default CodeBrix.Platform looks for a character the requested
+font lacks first in the framework's symbols font, then in
+`FeatureConfiguration.Font.FallbackFontFamilies` (empty by default) and
+then in the host machine's installed fonts; setting
+`FeatureConfiguration.Font.RestrictToEmbeddedFonts = true` before the
+first text is measured confines it to the fonts the application ships (the
+PlayTest head always turns it on; the frame-buffer emulated head turns it
+on when its launch contract asks for font isolation). A codepoint outside
+the coverage above that no other font supplies renders as `.notdef` — and
+all four bundled families draw a `.notdef` BOX, so missing text shows as
+tofu boxes rather than disappearing. Do not rely on host fonts: ship the
+fonts your text needs.
 
 
 CODEBRIX-DEVELOP.JSON
@@ -357,8 +365,9 @@ surface is four things:
 
      When `$(SupportsFontManifest)` is not `'true'`, it removes the
      dash-bearing static font files from the app's asset items, leaving
-     the four variable fonts. Set `SupportsFontManifest` to `true` in a
-     head project to keep the statics.
+     the four variable fonts. Every CodeBrix.Platform head package
+     already sets `SupportsFontManifest` to `true`, so an application
+     head keeps the statics with no setting of its own.
 
   4. CODEBRIX-DEVELOP.json — documented above.
 
@@ -570,16 +579,14 @@ COMMON PITFALLS TO AVOID
 ========================================================================
 
   * NEVER add a `#FamilyName` fragment to a font URI. CodeBrix.Platform
-    strips it during font resolution, and on `DefaultTextFontFamily` it
-    silently disables the startup manifest preload (the appended
-    ".manifest" lands inside the fragment and is dropped by
-    `Uri.PathAndQuery`).
+    strips it during font resolution, so it never helps.
 
   * Do not hard-code a DASH-BEARING static URI (e.g.
     `.../Fonts/Merriweather-Bold.ttf`) in code or XAML that must work
     everywhere. Those files are exactly what the package's `.targets`
-    prunes when `SupportsFontManifest` is not `'true'`, so the reference
-    resolves on some heads and not on others. Use the dash-free URI plus
+    prunes when `SupportsFontManifest` is not `'true'` (every
+    CodeBrix.Platform head sets it, but a build that does not would lose
+    them). Use the dash-free URI plus
     `FontWeight="Bold"` instead. The four variable fonts are never
     pruned, which is why the companion families are named without a dash.
 
@@ -588,11 +595,13 @@ COMMON PITFALLS TO AVOID
     what the three companion families are for, and why the descriptor
     lists `fallbackFontUris`.
 
-  * There is no system-font fallback anywhere in the CodeBrix family.
-    Uncovered codepoints do not silently borrow a font from the OS; they
-    render as `.notdef`, and every font in this package draws a box for
-    it — so unsupported text shows as tofu boxes. Check coverage before
-    assuming a rendering bug.
+  * Do not count on host fonts for uncovered codepoints. By default the
+    framework may borrow a glyph from an installed font, which a device or
+    another machine may not have; under
+    `FeatureConfiguration.Font.RestrictToEmbeddedFonts` (or wherever no font
+    has the glyph) they render as `.notdef`, and every font in this package
+    draws a box for it — so unsupported text shows as tofu boxes. Check
+    coverage before assuming a rendering bug.
 
   * Merriweather's copyright statement DOES declare a Reserved Font Name
     ("Merriweather"), so SIL OFL 1.1 condition 3 applies: do not alter
@@ -629,8 +638,9 @@ WHAT THIS PACKAGE DOES NOT DO
   * It does not cover Hebrew, Arabic, Indic scripts, CJK, emoji or
     musical-notation symbols. For musical notation, see the sibling
     package CodeBrix.Platform.Fonts.NotoMusic.
-  * It does not fall back to a system font, and it cannot make one
-    available.
+  * It does not make a system font available; whether host fonts are
+    consulted for missing characters is CodeBrix.Platform's setting
+    (`FeatureConfiguration.Font.RestrictToEmbeddedFonts`).
   * It does not implement the font-fallback resolution itself — the
     descriptor merely NAMES the companion URIs; consulting them is
     CodeBrix.Platform's job.
@@ -734,4 +744,5 @@ RULES
 
   * No `#FamilyName` fragment on any font URI, ever.
   * Prefer the dash-free URI + FontWeight/FontStyle/FontStretch.
-  * No system-font fallback; uncovered codepoints render blank.
+  * Do not rely on host fonts; uncovered codepoints no font supplies render
+    as a `.notdef` box.
